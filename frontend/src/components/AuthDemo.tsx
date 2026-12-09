@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Card, Input } from '@/components/ui';
-import { client, failureText, unwrap } from '@/lib/api';
+import { api, failureText, unwrap } from '@/lib/api';
 
 export function AuthDemo() {
   const [apiKey, setApiKey] = useState('');
@@ -14,8 +14,8 @@ export function AuthDemo() {
     setResult(null);
 
     try {
-      const { token } = await unwrap<{ token: string }>(await client.api.login.$post({}, { headers: { 'x-api-key': apiKey } }));
-      const { message } = await unwrap<{ message: string }>(await client.api.protected.$get({}, { headers: { Authorization: `Bearer ${token}` } }));
+      const { token } = await unwrap(await api.api.login.$post({}, { headers: { 'x-api-key': apiKey } }));
+      const { message } = await unwrap(await api.api.protected.$get({}, { headers: { Authorization: `Bearer ${token}` } }));
       setResult(message);
     } catch (err) {
       setError(failureText(err));

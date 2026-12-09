@@ -9,7 +9,6 @@ describe('Worker API Routes', () => {
 
     const data = await response.json();
     expect(data).toHaveProperty('status', 'ok');
-    // Written by migrations/0001, so this proves tests/setup.ts applied them.
     expect(data).toHaveProperty('schema', '1');
   });
 
@@ -67,7 +66,6 @@ describe('Worker API Routes', () => {
   });
 
   it('GET /api/protected rejects requests without a token, in the error envelope', async () => {
-    // The JWT middleware throws a plain-text 401; onError re-shapes it so clients `unwrap` it like any other.
     const response = await request('/api/protected');
     expect(response.status).toBe(401);
     expect(await errorCode(response)).toBe('unauthorized');
@@ -136,7 +134,6 @@ describe('Security Headers', () => {
   it('locks API responses down to default-src none, with no nonce', async () => {
     const response = await request('/api/health');
     const csp = response.headers.get('Content-Security-Policy');
-    // JSON loads and executes nothing, so the API CSP is strictly tighter than the document one.
     expect(csp).toContain("default-src 'none'");
     expect(csp).not.toContain("script-src 'self'");
     expect(csp).not.toContain('nonce-');
@@ -157,7 +154,6 @@ describe('Security Headers', () => {
   });
 
   it('omits Strict-Transport-Security over plain http', async () => {
-    // Plain-http LAN dev must not pin the host for a year. SELF.fetch honours the scheme it is given.
     const response = await SELF.fetch('http://localhost/api/health');
     expect(response.headers.get('Strict-Transport-Security')).toBeNull();
   });
@@ -188,13 +184,11 @@ describe('Security Headers', () => {
     };
     const first = await nonceOf('/');
     expect(first).toBeDefined();
-    // A short or predictable value defeats the point of a nonce.
     expect(atob(first ?? '')).toHaveLength(16);
     expect(await nonceOf('/')).not.toBe(first);
   });
 
   it('keeps the asset CSP in step with the document CSP', async () => {
-    // Documents (Worker) and static files (_headers) must carry the same policy; only the nonce may differ.
     const documentCsp = (await request('/')).headers.get('Content-Security-Policy') ?? '';
     const assetCsp = /^\s*Content-Security-Policy:\s*(.+)$/m.exec(env.TEST_ASSET_HEADERS)?.[1]?.trim();
 

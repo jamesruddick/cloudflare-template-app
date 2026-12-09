@@ -7,10 +7,6 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { generateSitemap, stripHtmlComments } from './vite-plugins.ts';
 
-/**
- * Strip comments from JSONC. String-aware, so a `//` inside a value (a URL, a path) survives and only
- * real comments are removed. Enough to read wrangler.jsonc without a parser dependency.
- */
 function stripJsonComments(source: string): string {
   let out = '';
   let inString = false;
@@ -35,7 +31,6 @@ function stripJsonComments(source: string): string {
     }
     if (inString) {
       out += c;
-      // A backslash escapes the next character, so an escaped quote doesn't end the string.
       if (c === '\\') {
         out += next;
         i++;
@@ -60,7 +55,6 @@ function stripJsonComments(source: string): string {
   return out;
 }
 
-/** `KEY=value` pairs from a .dev.vars / .env file. Absent file, blank lines and `#` comments yield none. */
 function readEnvFile(file: string): Record<string, string> {
   let raw: string;
   try {
@@ -82,15 +76,6 @@ function readEnvFile(file: string): Record<string, string> {
   return values;
 }
 
-/**
- * Fail `pnpm dev` fast when a required secret is missing.
- *
- * Wrangler only warns, so the dev server starts and then every route that reads the secret fails at
- * runtime - the warning scrolls past in the startup banner and the failure looks like a bug in the app.
- *
- * The names come from wrangler.jsonc's `secrets.required`, so this can't drift from what the Worker
- * actually needs. A value set in the shell counts: that's what Wrangler does too.
- */
 function assertDevSecrets(): void {
   const configPath = path.resolve(import.meta.dirname, 'wrangler.jsonc');
   const config = JSON.parse(stripJsonComments(readFileSync(configPath, 'utf8'))) as {
@@ -100,7 +85,6 @@ function assertDevSecrets(): void {
   if (required.length === 0) return;
 
   const available = { ...readEnvFile('.env'), ...readEnvFile('.dev.vars'), ...process.env };
-  // An empty value is as broken as an absent one, and much more confusing to debug.
   const missing = required.filter(name => (available[name] ?? '').trim() === '');
   if (missing.length === 0) return;
 
@@ -120,25 +104,24 @@ function assertDevSecrets(): void {
   process.exit(1);
 }
 
-/** The build's commit for the footer, "dirty" when uncommitted. Resolved here, so nothing is generated or kept in sync. */
 function buildVersion(): { commit: string; dirty: boolean } {
   try {
     const commit = execSync('git rev-parse --short HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     const status = execSync('git status --porcelain', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     return { commit: commit.trim(), dirty: status.trim().length > 0 };
   } catch {
-    // Outside a git checkout (or before the first commit), the badge just doesn't render.
     return { commit: '', dirty: false };
   }
 }
 
+const DEV_PORT = 5173;
+
 export default defineConfig(({ command }) => {
-  // Dev only. A build produces an artifact that reads its secrets from the deployed environment, so it
-  // has no business requiring them here - and CI builds without a .dev.vars.
   if (command === 'serve') assertDevSecrets();
 
   return {
     root: 'frontend',
+    server: { port: DEV_PORT, strictPort: true },
     define: {
       __BUILD_VERSION__: JSON.stringify(buildVersion()),
     },
@@ -146,7 +129,6 @@ export default defineConfig(({ command }) => {
       alias: {
         '@': path.resolve(import.meta.dirname, 'frontend/src'),
         '@worker': path.resolve(import.meta.dirname, 'src/index.ts'),
-        // Isomorphic code imported by both the Worker and the browser.
         '@shared': path.resolve(import.meta.dirname, 'src/shared'),
       },
     },
@@ -162,6 +144,17 @@ export default defineConfig(({ command }) => {
     build: {
       outDir: '../dist',
       emptyOutDir: true,
+    },
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              codeSplitting: { groups: [{ name: 'react', test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/ }] },
+            },
+          },
+        },
+      },
     },
   };
 });

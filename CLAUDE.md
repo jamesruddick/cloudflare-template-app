@@ -7,13 +7,17 @@ deployed as a single Worker via Wrangler. Fork it, keep the plumbing (build
 pipeline, RPC typing, per-route document rendering, security headers, D1
 migrations, test harness), replace the demo routes/UI/auth with real ones.
 
+Code carries almost no comments: the rules live here. **Keep comments minimal**;
+put a rule a change must keep in this file instead. Tool directives
+(`biome-ignore`, `@ts-`, `/// <reference>`) and applied migrations stay as they are.
+
 ## Commands
 
 ```sh
 pnpm install
 cp .dev.vars.example .dev.vars   # required for pnpm dev
 pnpm db:migrate:local            # apply migrations/ to the local D1 pnpm dev uses
-pnpm dev                         # Vite dev server — frontend + worker, one origin
+pnpm dev                         # Vite dev server — frontend + worker, one origin, always :5173
 pnpm build                       # wrangler types + frontend tsc + vite build -> dist/
 pnpm deploy                      # build, then deploy:worker
 pnpm run deploy:worker           # wrangler deploy against generated config (no build)
@@ -21,6 +25,7 @@ pnpm typecheck                   # wrangler types + tsc (worker) + tsc (frontend
 pnpm lint                        # biome check .
 pnpm format                      # biome format --write .
 pnpm test                        # vitest run — full suite against real workerd
+pnpm e2e                         # Playwright against pnpm dev (local only, not in CI)
 pnpm types                       # regenerate worker-configuration.d.ts from wrangler.jsonc
 pnpm db:migrate:new <name>       # new numbered migration file
 pnpm db:migrate:remote           # apply migrations to production D1
@@ -60,14 +65,19 @@ JSX settings, React deps). Both extend `tsconfig.base.json` — add shared
 compiler options there, not in both children.
 
 ```
-src/index.ts               Hono app (worker entry): one method chain + document catch-all
+src/index.ts               Hono app (worker entry): middleware + one .route() chain
+src/routes/                One Hono router per area
+  demo.ts                  Demo API (health, hello, login, protected) - replace it
+  shell.ts                 Catch-all: JSON 404 for /api, files to ASSETS, documents via renderDocument
 src/document.ts            Renders each route's <head> into the built shell (HTMLRewriter)
 src/shared/seo.ts          Route metadata - isomorphic, read by worker AND SPA
 src/types/env.ts           AppEnv / AppContext (Bindings = generated `Env`)
-src/http/helpers.ts        apiError (error envelope), notFound, escapeHtml
-src/middleware/
+src/http/
+  response.ts              apiError (error envelope), notFound, plainNotFound
+  html.ts                  escapeHtml
+src/middleware/            All createMiddleware<AppEnv>
   headers.ts               Security headers + per-response CSP/nonce/HSTS/cache policy
-  requests.ts              sameOriginGuard (CSRF incl. JSON) + requestBodyLimit
+  request-policy.ts        sameOriginGuard (CSRF incl. JSON) + requestBodyLimit
 migrations/                D1 schema, one numbered SQL file per change
 vite-plugins.ts            generateSitemap, stripHtmlComments
 frontend/src/
@@ -79,11 +89,16 @@ frontend/src/
     Layout.tsx             Shell chrome with <Outlet />; calls useRouteHead()
     ErrorBoundary.tsx      Last-resort boundary outside the router
     AuthDemo.tsx           Self-contained auth demo widget
-  pages/                   One default-exported component per route
-  lib/                     Non-component code (RPC client, use-head hooks)
+  pages/                   One component per route, a named export
+  lib/                     Non-component code; a file holding only hooks is use-*.ts
 frontend/public/           Static files copied to dist/client/ (_headers, boot.css, icons, manifest)
 tests/                     Vitest tests, run inside workerd (setup.ts, helpers.ts)
+e2e/                       Playwright tests, *.e2e.ts (fixtures.ts blocks off-localhost requests)
 ```
+
+**File names:** React component files are PascalCase and named after their main
+export; every other file (lib, Worker, tests, scripts) is kebab-case and named
+after what it holds.
 
 ### Import aliases
 
@@ -106,20 +121,25 @@ extensionless.
 
 ### Type-safe RPC
 
-`frontend/src/lib/api.ts` does `hc<AppType>("/")`, importing `AppType` from
-`@worker`. Hono's method-chained route builder makes this work — **breaking the
-chain** (separate `app.get(...)` statements instead of `.get(...).post(...)`)
-loses accumulated route types and breaks the client's type inference.
+`frontend/src/lib/api.ts` exports `api = hc<AppType>("/")`, importing `AppType`
+from `@worker`. `src/index.ts` mounts the routers in `src/routes/` with **one
+unbroken `.route()` chain**, and each router is itself one chain — together they
+build `AppType`. **Breaking a chain** (separate `app.get(...)` statements instead
+of `.get(...).post(...)`) loses accumulated route types and breaks the client's
+type inference. Handlers do HTTP only.
 
-Errors go through `apiError(c, status, code, message)` →
-`{ success: false, error: { code, message } }`. Its return type is inferred
-(a `TypedResponse`) — don't annotate it as `Response`. `onError` re-shapes
+Errors go through `http/response.ts` (`apiError(c, status, code, message)` →
+`{ success: false, error: { code, message } }`, `notFound`). They return typed
+JSON (a `TypedResponse`) — don't annotate them as `Response`: a handler
+returning a plain `Response` erases its body type from the client. `onError` re-shapes
 Hono's own `HTTPException`s (the JWT check's 401 → `unauthorized`, keeping
 `WWW-Authenticate`) into the same envelope, and never returns a thrown error's
 `err.message` (D1 errors can carry internals).
 
-On the client, **call sites go through `unwrap<T>(res)`** (`lib/api.ts`): it
-returns the success body or throws an `ApiFailure` (`code`, `message`,
+On the client, **call sites go through `unwrap(res)`** (`lib/api.ts`): it
+infers the endpoint's success body from the response type (never pass a type
+argument or restate a shape; name one with `ApiData<typeof api.api.health.$get>`)
+and returns it, or throws an `ApiFailure` (`code`, `message`,
 `status`) from the envelope, so nothing re-checks `ok`. Show a caught error with
 `failureText(err)` — the server's message for an `ApiFailure`, a generic line
 for anything else (never a bug's own text).
@@ -132,9 +152,10 @@ files stay on the CDN. **Adding a file to `frontend/public/` means adding its
 `!/` exclusion**, or each request for it costs an invocation (it still works:
 the catch-all passes file-shaped paths to `ASSETS`).
 
-Route order in `src/index.ts`: `/api/*` routes, then `.get('*')` last, which
-404s unknown `/api/*` paths as JSON, passes file-shaped paths (and Vite's `/@`
-paths in dev) to `ASSETS`, and renders everything else via `renderDocument`.
+Route order in `src/index.ts`: the `/api` routers, then `shellRoutes`
+(`routes/shell.ts`) last, which 404s unknown `/api/*` paths as JSON, passes
+file-shaped paths (and Vite's `/@` paths in dev) to `ASSETS`, and renders
+everything else via `renderDocument`.
 
 `renderDocument` fetches the built `index.html` from `ASSETS` and streams in the
 route's title, description, OG/Twitter tags, robots, canonical, JSON-LD and an
@@ -148,8 +169,11 @@ own head**; they can read `useRouteMeta()`.
   crawlers. `tests/routes.test.ts` parses `App.tsx` and fails on the mismatch.
 - **HTMLRewriter only rewrites tags that exist** — removing a meta tag from
   `index.html` removes it everywhere.
-- `index.html` comments are stripped at build (`stripHtmlComments`), so
-  comment it freely.
+- `index.html` comments are stripped at build (`stripHtmlComments`), so a
+  comment there never ships; keep it uncommented like the rest of the code.
+- `viewport-fit=cover` is on so the home-screen app fills the screen; edge
+  elements pad themselves with `env(safe-area-inset-*)` (`body` sides in
+  `index.css`, the bottom of `Layout`'s column).
 - `sitemap.xml` is generated from `ENTRY_POINTS` at build — don't hand-write
   one. `SITE_ORIGIN` in `seo.ts` (placeholder `https://example.com`) feeds
   canonicals, `og:url` and the sitemap; `robots.txt` restates it.
@@ -158,6 +182,9 @@ own head**; they can read `useRouteMeta()`.
   via JS). Keep it tiny and in step with `Layout`'s surface colours.
 
 ### Generated types
+
+`src/vite-env.d.ts` declares `import.meta.env` by hand rather than via
+`vite/client`, which would pull DOM types into the Worker.
 
 `worker-configuration.d.ts` is generated and gitignored — defines the global
 `Env` type. Regenerate with `pnpm types` after editing `wrangler.jsonc`
@@ -191,7 +218,7 @@ props, compose `className` with a `base` constant.
 ### File organization
 
 - **Group by kind**: `components/`, `pages/`, `lib/` — not by feature
-- **One default export per page**, matching the route it serves
+- **One named export per page**, matching the route it serves
 - **Self-contained feature widgets** (like `AuthDemo`) go in `components/`
   with their own state, not in `pages/`
 - **Don't create empty folders** — add a directory when something goes in it
@@ -331,12 +358,13 @@ see the right title/description/canonical, and unknown URLs get a real 404.
 - `robots`: `index` (entry points, self-referential canonical),
   `noindex-follow` (crawlable interior), `noindex` (errors, private pages).
   **Keep private pages out with `noindex`, not `robots.txt`** — a Disallow
-  stops the crawler ever reading the noindex.
+  stops the crawler ever reading the noindex. Cloudflare's Managed robots.txt,
+  when on, prepends its own block; AI-crawler policy lives in that dashboard.
 - `crawlLinksFor(pathname)` is what a `noindex, follow` page has to follow;
   add contextual links (next page, parent) there as routes grow.
 - No `og:image` yet. Add a 1200×630 PNG (crawlers refuse SVG), the
   `og:image*`/`twitter:image` tags to `index.html`, and rewrite them in
-  `document.ts` and `use-head.ts`; switch `twitter:card` to
+  `document.ts` and `use-route-head.ts`; switch `twitter:card` to
   `summary_large_image`.
 - Home-screen install: `site.webmanifest`, `apple-touch-icon.png` (square,
   opaque — iOS masks it), `icon-192/512.png`. Regenerate them from your own
@@ -361,6 +389,8 @@ default to `no-store` unless the handler set its own `Cache-Control`.
 ### Build optimization
 
 - Single Vite build produces both client and worker bundles — no duplicate work
+- React, react-dom and react-router build into their own `react` chunk
+  (`codeSplitting` in `vite.config.ts`), which stays cached across deploys
 - Tree-shaking via ESM (`"type": "module"` everywhere)
 - Tailwind CSS 4 with Vite plugin — only ships used utility classes
 - Source maps uploaded to Cloudflare (`upload_source_maps: true`) for production
@@ -396,6 +426,16 @@ truncates tables in `beforeEach`, never truncate `d1_migrations`.
 - `seo.test.ts` — the resolver, and the documents the worker actually serves
   (title, canonical, robots, JSON-LD, 404 status, ETag/304, stripped comments)
 - `routes.test.ts` — every `App.tsx` route resolves to a 200 document
+
+### Browser tests
+
+Playwright (`e2e/*.e2e.ts`, never `*.spec.ts` or `*.test.ts`, which Vitest
+collects) drives the real app in Chromium for layout and UI wiring; rules stay
+in Vitest. It starts or reuses `pnpm dev` on :5173 (`strictPort`, so a busy port
+fails instead of moving), blocks every request off `localhost`, and keeps no
+screenshot baselines. `/api/health` reads the local D1, so run
+`pnpm db:migrate:local` first. `e2e/` has its own tsconfig, checked by
+`pnpm typecheck`.
 
 ### What tests cannot cover
 
@@ -449,6 +489,13 @@ The Vite plugin writes its deploy config to `frontend/.wrangler/deploy/config.js
 A bare `wrangler deploy` from the root misses it, silently falls back to
 `wrangler.jsonc`, and re-bundles with esbuild instead of shipping the Vite-built
 worker. Explicit `-c` fails loudly when the build output is missing.
+
+### Compatibility date
+
+`compatibility_date` is capped by the oldest `workerd` in the toolchain — the
+one miniflare carries, pinned by `@cloudflare/vitest-plugin`. A later date
+deploys fine but fails every test with `ERR_RUNTIME_FAILURE`. `pnpm why workerd
+-r` lists the versions; check with `pnpm test` after a bump.
 
 ### No environments
 

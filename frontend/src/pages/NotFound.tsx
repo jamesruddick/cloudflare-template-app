@@ -1,7 +1,7 @@
 import { ButtonLink } from '@/components/ui';
-import { useRouteMeta } from '@/lib/use-head';
+import { useRouteMeta } from '@/lib/use-route-head';
 
-export default function NotFound() {
+export function NotFound() {
   const { h1 } = useRouteMeta();
   return (
     <div className="py-10">

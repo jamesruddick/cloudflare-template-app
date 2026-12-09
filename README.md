@@ -126,13 +126,14 @@ browsers every time, with a per-route ETag.
 
 | Command                                                | Description                                                    |
 | ------------------------------------------------------ | -------------------------------------------------------------- |
-| `pnpm dev`                                             | Start the Vite dev server (frontend + worker)                  |
+| `pnpm dev`                                             | Start the Vite dev server (frontend + worker) on :5173         |
 | `pnpm build`                                           | Build the frontend and worker into `dist/`                     |
 | `pnpm deploy`                                          | Build, then `wrangler deploy` against the generated config     |
 | `pnpm run deploy:worker`                               | Deploy the already-built worker (used by `pnpm deploy` and CI) |
 | `pnpm types`                                           | Regenerate `worker-configuration.d.ts` from config             |
 | `pnpm typecheck`                                       | Type-check the worker and frontend with `tsc`                  |
 | `pnpm test`                                            | Run the Vitest suite against a real `workerd`                  |
+| `pnpm e2e`                                             | Run the Playwright browser tests against `pnpm dev`            |
 | `pnpm lint`                                            | Check formatting and lint rules with Biome                     |
 | `pnpm format`                                          | Auto-format with Biome                                         |
 | `pnpm db:migrate:new` / `:local` / `:remote` / `:list` | Create, apply or list D1 migrations                            |
@@ -154,11 +155,12 @@ Actions dependencies up to date on a weekly schedule.
 ## Project layout
 
 ```
-src/index.ts               Hono app: one method chain, then the document catch-all
+src/index.ts               Hono app: middleware, then one .route() chain
+src/routes/                One router per area (demo API, document catch-all)
 src/document.ts            Per-route <head> rendering via HTMLRewriter
 src/shared/seo.ts          Route metadata, shared by the worker and the SPA
 src/middleware/            Security headers, same-origin guard, body limit
-src/http/helpers.ts        apiError / notFound / escapeHtml
+src/http/                  Error responses (response.ts), HTML escaping (html.ts)
 migrations/                D1 schema, one numbered file per change
 vite-plugins.ts            sitemap.xml generation, HTML comment stripping
 frontend/src/
@@ -170,6 +172,7 @@ frontend/src/
   lib/                     Non-component code (RPC client, route head hook)
 frontend/public/           Static files copied as-is into dist/client/
 tests/                     Vitest tests, run inside workerd
+e2e/                       Playwright browser tests (pnpm e2e, local only)
 wrangler.jsonc             Worker, assets and D1 configuration
 .github/                   CI workflow + Dependabot config
 ```

@@ -2,20 +2,15 @@ import { type RouteMeta, resolveRouteMeta, robotsContent, SITE_NAME, SITE_ORIGIN
 import { useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router';
 
-// Keeps the Worker-rendered <head> correct across in-app navigation; both sides use `resolveRouteMeta`, so
-// a page's metadata is declared once, in src/shared/seo.ts.
-
 function setMeta(selector: string, value: string): void {
   for (const tag of document.querySelectorAll<HTMLMetaElement>(selector)) tag.content = value;
 }
 
-/** Pages read their heading from here rather than restating it. */
 export function useRouteMeta(): RouteMeta {
   const { pathname } = useLocation();
   return useMemo(() => resolveRouteMeta(pathname), [pathname]);
 }
 
-/** Called once, from the app shell - pages never set their own head. */
 export function useRouteHead(): void {
   const { pathname } = useLocation();
 
@@ -30,7 +25,6 @@ export function useRouteHead(): void {
     setMeta('meta[name="robots"]', robotsContent(meta.robots));
     setMeta('meta[property="og:url"]', canonical ?? `${SITE_ORIGIN}/`);
 
-    // Replaced, not appended, so the previous route's structured data never lingers.
     for (const stale of document.querySelectorAll('link[rel="canonical"], script[type="application/ld+json"]')) {
       stale.remove();
     }

@@ -1,8 +1,3 @@
-# Headers for static assets served straight off the CDN without touching the Worker (see `run_worker_first`
-# in wrangler.jsonc). Documents get their policy from src/middleware/headers.ts instead; the CSP here must
-# match `documentCsp` there except for its per-request nonce, which a static file can't carry and no asset
-# needs. A test asserts this.
-
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
@@ -13,17 +8,12 @@
   Cross-Origin-Resource-Policy: same-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
 
-# Vite content-hashes these filenames, so they are safe to cache indefinitely.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-# The first-paint stylesheet. Its filename never changes, but it blocks first paint, so it gets a day of
-# cache rather than a revalidation round trip on every visit - it holds a few colours and .sr-only.
 /boot.css
   Cache-Control: public, max-age=86400
 
-# Fixed filenames (iOS looks for /apple-touch-icon.png by name), so they revalidate daily rather than
-# being cached immutably.
 /favicon.svg
   Cache-Control: public, max-age=86400
 

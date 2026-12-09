@@ -34,3 +34,7 @@ yarn-error.log*
 
 # Test / Coverage
 coverage
+
+# Playwright output
+test-results/
+playwright-report/
