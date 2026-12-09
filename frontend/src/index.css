@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
-/* style-src has no 'unsafe-inline', so anything that would be an inline style lives here instead. */
+body {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
 
-/* No double-tap zoom delay on controls. Pinch-zoom still works. */
 a,
 button,
 input,
@@ -12,7 +13,6 @@ textarea,
   touch-action: manipulation;
 }
 
-/* A fast double-click shouldn't highlight a control's label. */
 button,
 label,
 select,
@@ -22,15 +22,12 @@ summary,
   user-select: none;
 }
 
-/* The keyboard focus ring, everywhere (WCAG 2.4.7). Don't add `focus:outline-none` to a control: a border
-   tint alone fails 1.4.11. */
 :focus-visible {
   outline: 2px solid var(--color-indigo-500);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
-/* The bypass link (WCAG 2.4.1), first in Layout: off-screen until it takes keyboard focus. */
 .skip-link {
   position: fixed;
   top: 0.75rem;
@@ -50,14 +47,11 @@ summary,
   transform: translateY(0);
 }
 
-/* #main takes focus from the skip link, but a ring round the whole column reads as a glitch. */
 main:focus,
 main:focus-visible {
   outline: none;
 }
 
-/* Vestibular safety (WCAG 2.3.3): effectively no motion, while anything listening for animationend or
-   transitionend still gets its event. */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

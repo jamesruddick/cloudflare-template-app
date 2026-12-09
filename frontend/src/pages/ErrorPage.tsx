@@ -1,12 +1,7 @@
 import { isRouteErrorResponse, useRouteError } from 'react-router';
 import { Button } from '@/components/ui';
-import NotFound from '@/pages/NotFound';
+import { NotFound } from '@/pages/NotFound';
 
-/**
- * A crash, in words a visitor can act on - never the error's own message, which is a developer's text and
- * can carry internals. Uses no router API, so `ErrorBoundary` (outside the router) renders it too.
- * `standalone` when nothing else is on screen: it then brings its own page surface and `<main>`.
- */
 export function CrashPage({ standalone = false }: { standalone?: boolean }) {
   const content = (
     <div className="py-10">
@@ -26,10 +21,6 @@ export function CrashPage({ standalone = false }: { standalone?: boolean }) {
   );
 }
 
-/**
- * The routes' `errorElement`. React Router catches everything a route throws (render errors and loader
- * failures) before any React error boundary sees it, and without this renders its own developer screen.
- */
 export function RouteCrashPage({ standalone = false }: { standalone?: boolean }) {
   const error = useRouteError();
   if (isRouteErrorResponse(error) && error.status === 404) return <NotFound />;

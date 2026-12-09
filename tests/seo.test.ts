@@ -2,12 +2,6 @@ import { crawlLinksFor, ENTRY_POINTS, resolveRouteMeta, SITE_NAME, SITE_ORIGIN }
 import { describe, expect, it } from 'vitest';
 import { request } from './helpers';
 
-// SEO is invisible when it breaks - nothing in the UI changes if a canonical goes missing. Locked down at
-// both levels: the resolver's output, and what the Worker actually serves.
-//
-// The document tests read the built shell (dist/client/index.html) through ASSETS, so they need
-// `pnpm build` first; without one every document is a 503.
-
 describe('route metadata', () => {
   it('reports a real status instead of a soft 404', () => {
     expect(resolveRouteMeta('/').status).toBe(200);

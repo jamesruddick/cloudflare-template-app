@@ -1,14 +1,11 @@
 import { useEffect, useState } from 'react';
 import { AuthDemo } from '@/components/AuthDemo';
 import { Card } from '@/components/ui';
-import { client, failureText, unwrap } from '@/lib/api';
+import { type ApiData, api, failureText, unwrap } from '@/lib/api';
 
-interface HealthState {
-  status: string;
-  timestamp: string;
-}
+type HealthState = ApiData<typeof api.api.health.$get>;
 
-export default function Home() {
+export function Home() {
   const [health, setHealth] = useState<HealthState | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -16,10 +13,7 @@ export default function Home() {
   useEffect(() => {
     async function load() {
       try {
-        const [healthData, helloData] = await Promise.all([
-          client.api.health.$get().then(res => unwrap<HealthState>(res)),
-          client.api.hello.$get().then(res => unwrap<{ message: string }>(res)),
-        ]);
+        const [healthData, helloData] = await Promise.all([api.api.health.$get().then(unwrap), api.api.hello.$get().then(unwrap)]);
         setHealth(healthData);
         setMessage(helloData.message);
       } catch (err) {
