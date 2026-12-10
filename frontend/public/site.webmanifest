@@ -1,7 +1,7 @@
 {
   "name": "Cloudflare Template App",
   "short_name": "Template App",
-  "description": "Full-stack starter on Cloudflare Workers with Hono and React.",
+  "description": "A full-stack Cloudflare Workers starter: a Hono API and server-rendered React with Tailwind CSS, D1, end-to-end types and tests, deployed as one Worker.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

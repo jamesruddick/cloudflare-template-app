@@ -1,7 +1,8 @@
 export const SITE_NAME = 'Cloudflare Template App';
 export const SITE_ORIGIN = 'https://example.com';
 
-const DEFAULT_DESCRIPTION = 'Full-stack starter on Cloudflare Workers with Hono and React.';
+const DEFAULT_DESCRIPTION =
+  'A full-stack Cloudflare Workers starter: a Hono API and server-rendered React with Tailwind CSS, D1, end-to-end types and tests, deployed as one Worker.';
 
 type RobotsPolicy = 'index' | 'noindex-follow' | 'noindex';
 
