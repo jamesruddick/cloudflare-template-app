@@ -1,4 +1,4 @@
-import { crawlLinksFor, ENTRY_POINTS, resolveRouteMeta, SITE_NAME, SITE_ORIGIN } from '@shared/seo';
+import { crawlLinksFor, ENTRY_POINTS, NOT_FOUND_TITLE, resolveRouteMeta, SITE_NAME, SITE_ORIGIN } from '@shared/seo';
 import { describe, expect, it } from 'vitest';
 import { request } from './helpers';
 
@@ -35,7 +35,7 @@ describe('server-rendered documents', () => {
     const { res, html } = await doc('/');
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toContain('text/html');
-    expect(html).toContain(`<title>${resolveRouteMeta('/').title} - ${SITE_NAME}</title>`);
+    expect(html).toContain(`<title>${SITE_NAME}</title>`);
   });
 
   it('stamps the canonical, robots policy and structured data', async () => {
@@ -45,10 +45,16 @@ describe('server-rendered documents', () => {
     expect(html).toContain('application/ld+json');
   });
 
-  it('renders the h1 and crawl links into the shell for crawlers that run no JavaScript', async () => {
+  it('server-renders the page, so first paint and crawlers that run no JavaScript get the real content', async () => {
     const { html } = await doc('/');
-    expect(html).toContain(`<h1>${SITE_NAME}</h1>`);
+    expect(html).toContain('<div id="root" data-ssr="">');
+    expect(html).toMatch(/<h1[^>]*>Hono \+ React, Running at the Edge<\/h1>/);
     expect(html).toContain('href="/"');
+  });
+
+  it('server-renders the not-found page with its own heading', async () => {
+    const { html } = await doc('/no-such-page');
+    expect(html).toMatch(new RegExp(`<h1[^>]*>${NOT_FOUND_TITLE}</h1>`));
   });
 
   it('answers an unknown URL with 404, not a soft 404', async () => {
@@ -59,7 +65,7 @@ describe('server-rendered documents', () => {
   });
 
   it('ships no HTML comments - they are notes for editors, stripped at build', async () => {
-    expect((await doc('/')).html).not.toContain('<!--');
+    expect((await doc('/')).html.replaceAll('<!-- -->', '')).not.toContain('<!--');
   });
 
   it('gives each route its own ETag and honours it', async () => {

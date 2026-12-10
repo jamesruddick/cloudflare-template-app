@@ -18,7 +18,7 @@ export class ApiFailure extends Error {
   }
 }
 
-export const GENERIC_FAILURE = 'Something went wrong. Please try again.';
+const GENERIC_FAILURE = 'Something went wrong. Please try again.';
 
 export function failureText(err: unknown): string {
   return err instanceof ApiFailure ? err.message : GENERIC_FAILURE;

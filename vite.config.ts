@@ -130,6 +130,7 @@ export default defineConfig(({ command }) => {
         '@': path.resolve(import.meta.dirname, 'frontend/src'),
         '@worker': path.resolve(import.meta.dirname, 'src/index.ts'),
         '@shared': path.resolve(import.meta.dirname, 'src/shared'),
+        '@ssr': path.resolve(import.meta.dirname, 'frontend/src/entry-server.tsx'),
       },
     },
     plugins: [

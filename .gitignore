@@ -1,40 +1,25 @@
 # Dependencies
-node_modules
+node_modules/
 
-# Build Output
-dist
+# Build output and generated types
+dist/
 *.tsbuildinfo
-
-# Cloudflare
-.wrangler
-.cloudflare
 worker-configuration.d.ts
 
-# Secrets / Environment
-.env
-.env.*
-!.env.example
-.dev.vars
-.dev.vars.*
+# Wrangler local state (D1, KV)
+.wrangler/
+
+# Secrets
+.dev.vars*
 !.dev.vars.example
-*.local
+.env*
 
-# Logs
-*.log
-npm-debug.log*
-pnpm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# Editor / OS
-.vscode/*
-!.vscode/extensions.json
-.idea
-.DS_Store
-
-# Test / Coverage
-coverage
-
-# Playwright output
+# Test output
 test-results/
 playwright-report/
+
+# Local tooling, editor and OS
+.impeccable/
+.vscode/
+.DS_Store
+*.log

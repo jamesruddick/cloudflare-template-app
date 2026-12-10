@@ -1,10 +1,10 @@
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import type { RouteObject } from 'react-router';
 import { Layout } from '@/components/Layout';
 import { RouteCrashPage } from '@/pages/ErrorPage';
 import { Home } from '@/pages/Home';
 import { NotFound } from '@/pages/NotFound';
 
-const router = createBrowserRouter([
+export const routes: RouteObject[] = [
   {
     element: <Layout />,
     errorElement: <RouteCrashPage standalone />,
@@ -18,8 +18,4 @@ const router = createBrowserRouter([
       },
     ],
   },
-]);
-
-export function App() {
-  return <RouterProvider router={router} />;
-}
+];

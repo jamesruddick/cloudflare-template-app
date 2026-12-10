@@ -41,7 +41,7 @@ function scriptNonce(): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
-export const isDevServer = import.meta.env?.MODE === 'development';
+const isDevServer = import.meta.env?.MODE === 'development';
 
 export const responsePolicy = createMiddleware<AppEnv>(async (c, next) => {
   await next();

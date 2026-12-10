@@ -1,5 +1,6 @@
+import { renderApp } from '@ssr';
 import { escapeHtml } from './http/html';
-import { crawlLinksFor, resolveRouteMeta, robotsContent, SITE_NAME, SITE_ORIGIN } from './shared/seo';
+import { crawlLinksFor, documentTitle, resolveRouteMeta, robotsContent, SITE_ORIGIN } from './shared/seo';
 
 function jsonLdScript(value: unknown): string {
   return `<script type="application/ld+json">${JSON.stringify(value).replace(/</g, '\\u003c')}</script>`;
@@ -52,7 +53,11 @@ export async function renderDocument(assets: Fetcher, request: Request, url: URL
     return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': DOCUMENT_CACHE_CONTROL } });
   }
 
-  const title = `${meta.title} - ${SITE_NAME}`;
+  const app = await renderApp(request).catch((err: unknown) => {
+    console.error('Server render failed:', url.pathname, err);
+    return null;
+  });
+  const title = documentTitle(meta);
   const canonical = meta.canonical ? `${SITE_ORIGIN}${meta.canonical}` : undefined;
   const setContent = (value: string) => ({
     element(el: { setAttribute(name: string, value: string): void }) {
@@ -81,7 +86,12 @@ export async function renderDocument(assets: Fetcher, request: Request, url: URL
     })
     .on('#root', {
       element(el) {
-        el.setInnerContent(seoBody(meta, url.pathname), { html: true });
+        if (app === null) {
+          el.setInnerContent(seoBody(meta, url.pathname), { html: true });
+        } else {
+          el.setAttribute('data-ssr', '');
+          el.setInnerContent(app, { html: true });
+        }
       },
     })
     .transform(shell);

@@ -1,4 +1,5 @@
 import { env, SELF } from 'cloudflare:test';
+import { MESSAGE_LIMITS } from '@shared/messages';
 import { describe, expect, it } from 'vitest';
 import { errorCode, postJson, request } from './helpers';
 
@@ -92,6 +93,57 @@ describe('Worker API Routes', () => {
 
     const data = await response.json<{ payload: Record<string, unknown> }>();
     expect(data.payload).toHaveProperty('sub', 'demo-client');
+  });
+});
+
+describe('Demo: edge and messages', () => {
+  type Message = { id: number; name: string; body: string; createdAt: string };
+
+  it('GET /api/edge answers with the request location fields', async () => {
+    const response = await request('/api/edge');
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    for (const key of ['colo', 'country', 'city', 'httpProtocol', 'tlsVersion', 'tlsCipher', 'edgeRtt']) expect(data).toHaveProperty(key);
+  });
+
+  it('POST /api/messages stores a trimmed message under a name derived from the IP, and GET lists it first', async () => {
+    const ip = { 'CF-Connecting-IP': '203.0.113.7' };
+    const created = await postJson('/api/messages', { name: 'Mallory', body: ' Hello D1 ' }, { headers: ip });
+    expect(created.status).toBe(201);
+    const { message } = await created.json<{ message: Message }>();
+    expect(message.body).toBe('Hello D1');
+    expect(message.name).toMatch(/^Guest [0-9A-F]{6}$/);
+    expect(message.name).not.toContain('203.0.113');
+    expect(new Date(message.createdAt).toISOString()).toBe(message.createdAt);
+
+    const list = await (await request('/api/messages', { headers: ip })).json<{ messages: Message[]; you: string }>();
+    expect(list.messages[0]).toEqual(message);
+    expect(list.you).toBe(message.name);
+  });
+
+  it('gives different IPs different names, and the same IP the same name', async () => {
+    const youFor = async (ip: string) => (await (await request('/api/messages', { headers: { 'CF-Connecting-IP': ip } })).json<{ you: string }>()).you;
+    expect(await youFor('198.51.100.1')).toBe(await youFor('198.51.100.1'));
+    expect(await youFor('198.51.100.1')).not.toBe(await youFor('198.51.100.2'));
+  });
+
+  it('POST /api/messages rejects empty, oversized and malformed input', async () => {
+    for (const body of [{ body: ' ' }, { body: 'x'.repeat(MESSAGE_LIMITS.body + 1) }, { body: 1 }, {}]) {
+      const response = await postJson('/api/messages', body);
+      expect(response.status).toBe(400);
+      expect(await errorCode(response)).toBe('invalid_message');
+    }
+    const notJson = await request('/api/messages', { method: 'POST', headers: { 'Sec-Fetch-Site': 'same-origin' }, body: 'nope' });
+    expect(notJson.status).toBe(400);
+  });
+
+  it('keeps only the newest messages in D1 and returns them newest first', async () => {
+    for (let i = 0; i < MESSAGE_LIMITS.kept + 5; i++) await postJson('/api/messages', { body: `m${i}` });
+    const { messages } = await (await request('/api/messages')).json<{ messages: Message[] }>();
+    expect(messages).toHaveLength(MESSAGE_LIMITS.kept);
+    expect(messages[0]?.body).toBe(`m${MESSAGE_LIMITS.kept + 4}`);
+    const { count } = (await env.DB.prepare('SELECT COUNT(*) AS count FROM messages').first<{ count: number }>()) ?? { count: 0 };
+    expect(count).toBe(MESSAGE_LIMITS.kept);
   });
 });
 

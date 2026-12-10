@@ -25,9 +25,13 @@ export function robotsContent(policy: RobotsPolicy): string {
 
 export const NOT_FOUND_TITLE = 'Page Not Found';
 
+export function documentTitle(meta: Pick<RouteMeta, 'title'>): string {
+  return meta.title === SITE_NAME ? SITE_NAME : `${meta.title} - ${SITE_NAME}`;
+}
+
 const ROUTES: Record<string, Omit<RouteMeta, 'status' | 'canonical'>> = {
   '/': {
-    title: 'Hono + React, running at the edge',
+    title: SITE_NAME,
     description: DEFAULT_DESCRIPTION,
     robots: 'index',
     h1: SITE_NAME,

@@ -1,4 +1,4 @@
-import { type RouteMeta, resolveRouteMeta, robotsContent, SITE_NAME, SITE_ORIGIN } from '@shared/seo';
+import { documentTitle, type RouteMeta, resolveRouteMeta, robotsContent, SITE_ORIGIN } from '@shared/seo';
 import { useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router';
 
@@ -16,7 +16,7 @@ export function useRouteHead(): void {
 
   useEffect(() => {
     const meta = resolveRouteMeta(pathname);
-    const title = `${meta.title} - ${SITE_NAME}`;
+    const title = documentTitle(meta);
     const canonical = meta.canonical ? `${SITE_ORIGIN}${meta.canonical}` : undefined;
 
     document.title = title;

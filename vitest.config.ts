@@ -10,9 +10,14 @@ const assetHeaders = await readFile(path.resolve(import.meta.dirname, 'frontend/
 const appRoutes = await readFile(path.resolve(import.meta.dirname, 'frontend/src/App.tsx'), 'utf8');
 
 export default defineConfig({
+  define: {
+    __BUILD_VERSION__: JSON.stringify({ commit: '', dirty: false }),
+  },
   resolve: {
     alias: {
+      '@': path.resolve(import.meta.dirname, 'frontend/src'),
       '@shared': path.resolve(import.meta.dirname, 'src/shared'),
+      '@ssr': path.resolve(import.meta.dirname, 'frontend/src/entry-server.tsx'),
     },
   },
   plugins: [

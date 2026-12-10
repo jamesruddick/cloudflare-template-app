@@ -1,7 +1,73 @@
 @import "tailwindcss";
 
+@custom-variant short (@media (max-height: 1000px));
+
+@theme {
+  --breakpoint-xs: 23.75rem;
+
+  --animate-fade-in: fade-in 300ms ease-out both;
+  --animate-draw: draw 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes draw {
+    from {
+      clip-path: inset(-8px 100% -8px -8px);
+    }
+    to {
+      clip-path: inset(-8px -8px -8px -8px);
+    }
+  }
+}
+
+html {
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--color-slate-300) transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 body {
+  min-width: 20rem;
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+
+::selection {
+  background: --alpha(var(--color-indigo-500) / 25%);
+}
+
+input,
+textarea {
+  caret-color: var(--color-indigo-600);
+}
+
+:not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 0.3rem;
+  background: --alpha(var(--color-slate-900) / 6%);
+  color: var(--color-slate-800);
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-color-scheme: dark) {
+  html {
+    scrollbar-color: var(--color-slate-700) transparent;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--color-indigo-400);
+  }
+
+  :not(pre) > code {
+    background: --alpha(var(--color-white) / 8%);
+    color: var(--color-slate-200);
+  }
 }
 
 a,
@@ -11,6 +77,7 @@ select,
 textarea,
 [role="button"] {
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 button,
