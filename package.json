@@ -24,7 +24,7 @@
     "db:pull": "bash scripts/db-pull.sh"
   },
   "dependencies": {
-    "hono": "^4.13.24"
+    "hono": "^4.13.27"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
